@@ -1,0 +1,123 @@
+
+ArXiv RAG — Retrieval Evaluation Report
+======================================================================
+  Date:      2026-12-13 21:56 UTC
+  Eval set:  /Users/rima/Documents/GitHub/ArxivSearchEngine/eval/eval_set.json
+  Questions: 20
+  Top-K:     5
+  Metric:    Hit Rate@5 (primary)  ·  MRR (secondary)
+======================================================================
+
+  [✓] Q01 · Transformers (cs.CL)
+       What is the attention mechanism and how is it used in transform…
+       Top-1: 'Rooftop Wind Field Reconstruction Using Sparse Senso'  sim=0.016  RR=1.00
+       Keywords matched: attention, key, transformer
+
+  [✓] Q02 · Pre-training (cs.CL)
+       How does BERT use masked language modeling for pre-training?
+       Top-1: 'Contextual Aware Joint Probability Model Towards Que'  sim=0.016  RR=1.00
+       Keywords matched: bert, bidirectional, language model
+
+  [✓] Q03 · PEFT (cs.CL)
+       What is LoRA and how does it reduce the cost of fine-tuning lar…
+       Top-1: 'Stable-LoRA: Stabilizing Feature Learning of Low-Ran'  sim=0.016  RR=1.00
+       Keywords matched: lora, low-rank, fine-tuning, parameters
+
+  [✓] Q04 · Generative Models (cs.CV)
+       How do diffusion models generate images through iterative denoi…
+       Top-1: 'Timestep-Aware Block Masking for Efficient Diffusion'  sim=0.026  RR=0.25
+       Keywords matched: diffusion, denoising
+
+  [✓] Q05 · Alignment (cs.LG)
+       What is RLHF and how is it used to align language models with h…
+       Top-1: 'Online Learning and Equilibrium Computation with Ran'  sim=0.016  RR=1.00
+       Keywords matched: rlhf, reinforcement, reward, human feedback, preference
+
+  [✓] Q06 · Computer Vision (cs.CV)
+       How does the Vision Transformer (ViT) differ from convolutional…
+       Top-1: 'MFil-Mamba: Multi-Filter Scanning for Spatial Redund'  sim=0.016  RR=1.00
+       Keywords matched: vision transformer, vit, attention
+
+  [✓] Q07 · Model Compression (cs.LG)
+       What is knowledge distillation and how is it used to compress l…
+       Top-1: 'Elimination-compensation pruning for fully-connected'  sim=0.016  RR=0.33
+       Keywords matched: distillation
+
+  [✓] Q08 · Self-supervised Learning (cs.LG)
+       How does contrastive learning enable self-supervised representa…
+       Top-1: 'Distilling Formal Logic into Neural Spaces: A Kernel'  sim=0.016  RR=1.00
+       Keywords matched: contrastive, self-supervised, representation
+
+  [✓] Q09 · Sequence Models (cs.LG)
+       What are the key differences between LSTM and transformer model…
+       Top-1: 'ARTEMIS: A Neuro Symbolic Framework for Economically'  sim=0.016  RR=1.00
+       Keywords matched: lstm, recurrent, attention
+
+  [✓] Q10 · RAG (cs.CL)
+       How does retrieval-augmented generation prevent hallucination i…
+       Top-1: 'NoLan: Mitigating Object Hallucinations in Large Vis'  sim=0.016  RR=0.33
+       Keywords matched: hallucination
+
+  [✓] Q11 · Efficient Attention (cs.LG)
+       How does FlashAttention reduce memory requirements of the atten…
+       Top-1: 'An Evaluation of Context Length Extrapolation in Lon'  sim=0.016  RR=1.00
+       Keywords matched: flash attention, efficient, io
+
+  [✓] Q12 · Scaling (cs.LG)
+       What are mixture-of-experts models and how do they scale neural…
+       Top-1: 'Knob: A Physics-Inspired Gating Interface for Interp'  sim=0.016  RR=1.00
+       Keywords matched: mixture, experts, gating
+
+  [✓] Q13 · Scaling Laws (cs.LG)
+       What do neural scaling laws say about the relationship between …
+       Top-1: 'Model Agreement via Anchoring'  sim=0.016  RR=0.25
+       Keywords matched: scaling, law
+
+  [✓] Q14 · Graph Learning (cs.LG)
+       How are graph neural networks applied to node classification pr…
+       Top-1: 'Position: Spectral GNNs Are Neither Spectral Nor Sup'  sim=0.016  RR=1.00
+       Keywords matched: graph, neural network, node
+
+  [✗] Q15 · In-context Learning (cs.CL)
+       How does in-context learning allow large language models to per…
+       Top-1: 'Large Multimodal Models as General In-Context Classi'  sim=0.016  RR=0.00
+       Keywords matched: in-context
+
+  [✓] Q16 · Stock Prediction (q-fin.ST)
+       How are neural networks applied to predicting stock returns and…
+       Top-1: 'A Bipartite Graph Approach to U.S.-China Cross-Marke'  sim=0.016  RR=1.00
+       Keywords matched: stock, neural, prediction, return, market
+
+  [✓] Q17 · Algorithmic Trading (q-fin.TR)
+       What reinforcement learning techniques are applied to algorithm…
+       Top-1: 'FinRL-X: An AI-Native Modular Infrastructure for Qua'  sim=0.016  RR=1.00
+       Keywords matched: trading, reinforcement learning, algorithm
+
+  [✓] Q18 · Financial Time Series (q-fin.CP)
+       How are transformer architectures adapted for forecasting finan…
+       Top-1: 'EnTransformer: A Deep Generative Transformer for Mul'  sim=0.016  RR=1.00
+       Keywords matched: transformer, time series, forecast
+
+  [✓] Q19 · Portfolio Management (q-fin.PM)
+       What machine learning methods are used for portfolio constructi…
+       Top-1: 'Calibrated Credit Intelligence: Shift-Robust and Fai'  sim=0.016  RR=1.00
+       Keywords matched: portfolio, machine learning, risk
+
+  [✓] Q20 · Financial NLP (q-fin.ST)
+       How is NLP used to extract sentiment signals from financial new…
+       Top-1: 'Large Language Models and Stock Investing: Is the Hu'  sim=0.016  RR=1.00
+       Keywords matched: sentiment, financial, nlp, text
+
+======================================================================
+SUMMARY
+======================================================================
+  Hit Rate@5         19/20 = 95.0%
+  MRR                  0.808
+  Mean top-1 sim       0.016
+
+  AI/ML  (15 Qs)      14/15 = 93.3%
+  Finance ( 5 Qs)     5/5 = 100.0%
+======================================================================
+
+  Paste these numbers into ARCHITECTURE.md §11 after each run.
+

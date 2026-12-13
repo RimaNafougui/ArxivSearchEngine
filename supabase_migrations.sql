@@ -213,3 +213,49 @@ REVOKE EXECUTE ON FUNCTION public.insert_documents(jsonb) FROM PUBLIC;
 --
 -- ALTER TABLE documents
 --     ALTER COLUMN embedding TYPE halfvec(384) USING embedding::halfvec(384);
+
+-- ── Storage budget (applied Dec. 13, 2026) ───────────────────────────────────
+-- The database had grown to 804 MB (free tier: 500 MB). Chunks after the 60th
+-- per paper were deleted (150,609 -> 67,523 rows), the table was rewritten
+-- with VACUUM FULL, and the IVFFlat index rebuilt with lists = 70
+-- (about rows / 1000). Result: 385 MB; Hit Rate@5 unchanged at 95%,
+-- MRR 0.708 -> 0.808 (eval/results/2026-12-13.txt).
+-- etl_pipeline.py now caps new papers at 60 chunks and calls the function
+-- below after each run to keep only the newest 1,200 papers.
+
+create index if not exists documents_embedding_ivfflat_idx
+  on public.documents using ivfflat (embedding vector_cosine_ops) with (lists = 70);
+
+create or replace function public.prune_old_papers(keep_papers integer default 1200)
+returns table (papers_deleted bigint, chunks_deleted bigint)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if keep_papers is null or keep_papers < 100 then
+    raise exception 'keep_papers must be at least 100 (got %)', keep_papers;
+  end if;
+
+  return query
+  with ranked as (
+    select metadata->>'url' as url,
+           row_number() over (order by max((metadata->>'published')::timestamptz) desc nulls last) as rnk
+    from documents
+    group by metadata->>'url'
+  ),
+  doomed as (
+    select url from ranked where rnk > keep_papers
+  ),
+  del as (
+    delete from documents d
+    using doomed
+    where d.metadata->>'url' = doomed.url
+    returning d.metadata->>'url' as url
+  )
+  select count(distinct del.url), count(*) from del;
+end;
+$$;
+
+revoke all on function public.prune_old_papers(integer) from public, anon, authenticated;
+grant execute on function public.prune_old_papers(integer) to service_role;
