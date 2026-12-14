@@ -15,6 +15,11 @@ nltk.download('punkt_tab', quiet=True)
 _ATOM_NS  = {'atom': 'http://www.w3.org/2005/Atom'}
 _ARXIV_NS = 'http://arxiv.org/schemas/atom'
 
+# Storage budget for the Supabase free tier (500 MB). About 0.33 MB per
+# capped paper, so 1,200 papers is roughly 400 MB with indexes.
+MAX_CHUNKS_PER_PAPER = 60   # see the cap in process_and_load
+MAX_PAPERS = 1200           # see the retention step in __main__
+
 # 1. SETUP: Load keys and models
 load_dotenv()
 url = os.environ.get("SUPABASE_URL")
@@ -207,6 +212,15 @@ def process_and_load(papers):
         if not chunks:
             continue
 
+        # Keep only the first MAX_CHUNKS_PER_PAPER chunks (abstract, intro,
+        # method, results). The tail is mostly appendices and references, which
+        # add noise to retrieval and pushed the database past the 500 MB
+        # Supabase free-tier limit. Capping on Dec. 13, 2026 cut it from
+        # 804 MB to 385 MB; Hit Rate@5 stayed at 95% and MRR went 0.708 -> 0.808.
+        if len(chunks) > MAX_CHUNKS_PER_PAPER:
+            print(f" - Capping {len(chunks)} chunks to {MAX_CHUNKS_PER_PAPER}")
+            chunks = chunks[:MAX_CHUNKS_PER_PAPER]
+
         # C. Embedding (The Math)
         print(f" - Generating vectors for {len(chunks)} chunks...")
         vectors = model.encode(chunks)
@@ -265,5 +279,16 @@ if __name__ == "__main__":
     
     # 2. Process and Upload
     process_and_load(downloaded_papers)
-    
+
+    # 3. Retention: keep only the newest MAX_PAPERS papers so the database
+    #    stays under the Supabase free-tier 500 MB limit. Runs server-side in
+    #    the prune_old_papers SQL function (service_role only, refuses < 100).
+    #    Freed rows are reused by the next run's inserts after autovacuum.
+    pruned = supabase.rpc("prune_old_papers", {"keep_papers": MAX_PAPERS}).execute()
+    stats = (pruned.data or [{}])[0]
+    print(
+        f"Retention: removed {stats.get('papers_deleted', 0)} papers "
+        f"({stats.get('chunks_deleted', 0)} chunks), keeping the newest {MAX_PAPERS}."
+    )
+
     print("Pipeline Finished Successfully!")
