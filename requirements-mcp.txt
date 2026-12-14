@@ -1,0 +1,6 @@
+# Extra dependency for mcp_server.py only (not needed by the ETL, the
+# Streamlit app or CI). Install after the main requirements:
+#   pip install -r requirements.txt && pip install -r requirements-mcp.txt
+# Kept separate because the MCP SDK needs idna>=3.18, which conflicts with
+# the idna==3.11 pin in requirements.txt when both are resolved together.
+mcp>=2.3,<3
