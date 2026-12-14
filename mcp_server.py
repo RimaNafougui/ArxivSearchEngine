@@ -11,6 +11,8 @@ there is no OpenAI cost per query and no second model in the loop.
 Transport: stdio. The client starts this file as a subprocess and talks
 JSON-RPC over stdin/stdout, so nothing in this file may print to stdout.
 
+Install: pip install -r requirements-mcp.txt (after requirements.txt)
+
 Register with Claude Code (run from the repo root):
     claude mcp add arxiv-rag -- "$PWD/venv/bin/python" "$PWD/mcp_server.py"
 """
