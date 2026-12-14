@@ -11,7 +11,8 @@ pinned: true
 
 # ArXiv RAG Research Assistant
 
-![Papers Indexed](https://img.shields.io/badge/papers%20indexed-1%2C200%2B-blue)
+![Papers Indexed](https://img.shields.io/badge/papers%20indexed-1%2C200%20newest-blue)
+![MCP](https://img.shields.io/badge/MCP-server-purple)
 ![Python](https://img.shields.io/badge/python-3.13-blue)
 ![Streamlit](https://img.shields.io/badge/built%20with-Streamlit-ff4b4b)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -49,6 +50,8 @@ A **full-stack AI application** that turns the ArXiv research database into a co
 | **REST API**               | `api.py` exposes the same retrieval/generation logic as a FastAPI HTTP service (`/api/search`, `/api/search/stream`, `/api/summarize`, `/api/papers`) for non-Streamlit clients — currently runs on Gemini independently of the Streamlit app's OpenAI backend |
 | **Idempotent ETL**         | Re-running the pipeline skips already-indexed papers; fetches cs.AI, cs.LG, cs.CL, cs.CV + q-fin subcategories         |
 | **Daily automation**       | GitHub Actions cron runs the ETL every day at 02:00 UTC and pushes new papers into the vector store                    |
+| **MCP server**             | `mcp_server.py` exposes the hybrid search as tools (`search_papers`, `get_paper`) so Claude Code and other MCP clients can query the papers and cite them |
+| **Storage budget**         | Each paper keeps its first 60 chunks and the ETL keeps the newest 1,200 papers (`prune_old_papers`), so the database stays under the 500 MB Supabase free tier |
 
 ---
 
@@ -184,16 +187,57 @@ User query ──► LLM router (gpt-4o-mini) ──► embed query ──► hy
 
 ---
 
+## Use it from Claude (MCP)
+
+`mcp_server.py` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It lets Claude Code (or any MCP client) search the paper database directly, then write and cite the answer itself.
+
+| Tool | What it returns |
+| ---- | --------------- |
+| `search_papers(query, count=5, categories=None, threshold=0.3)` | The most relevant excerpts (hybrid search with RRF, one per paper first), with title, arXiv link, date, category and score |
+| `get_paper(title, max_chunks=10)` | The stored text of one paper, by the exact title from `search_papers` |
+
+The server only retrieves: it never calls an LLM, so queries cost no OpenAI tokens. Both tools are read-only.
+
+1. **Install the MCP SDK** (kept out of `requirements.txt` because it needs a newer `idna` than the app's pin)
+
+   ```bash
+   pip install -r requirements.txt
+   pip install -r requirements-mcp.txt
+   ```
+
+2. **Register the server with Claude Code** (from the repo root; `--scope user` makes it available in every project)
+
+   ```bash
+   claude mcp add --scope user arxiv-rag -- "$PWD/venv/bin/python" "$PWD/mcp_server.py"
+   claude mcp list   # arxiv-rag should show ✔ Connected
+   ```
+
+   The server reads `SUPABASE_URL` and `SUPABASE_KEY` from the `.env` file next to it.
+
+3. **Ask a question in a new Claude Code session**, for example:
+
+   > Using arxiv-rag, what do recent papers say about evaluating RAG systems? Cite them with links.
+
+   The first search takes a few seconds while the embedding model loads.
+
+### Storage budget
+
+The Supabase free tier allows 500 MB. In December 2026 the database had grown to 804 MB and the daily ETL had stopped. Each paper now keeps only its first 60 chunks (abstract, introduction, method, results; the tail is mostly appendices and references), and `prune_old_papers` keeps the newest 1,200 papers after each run. Size went from 804 MB to 385 MB with retrieval quality unchanged: Hit Rate@5 stayed at 95% and MRR went from 0.708 to 0.808 (`eval/results/2026-12-13.txt`). Details are in `supabase_migrations.sql`.
+
+---
+
 ## Project Structure
 
 ```
 ├── app.py                    # Streamlit UI — 5 tabs, sidebar, RAG pipeline (OpenAI gpt-4o-mini)
 ├── api.py                    # Optional FastAPI REST layer — same retrieval/generation logic over HTTP (Gemini, not yet migrated)
-├── etl_pipeline.py           # Extract → Transform → Load (ArXiv → pgvector)
+├── etl_pipeline.py           # Extract → Transform → Load (ArXiv → pgvector), 60-chunk cap, keeps newest 1,200 papers
+├── mcp_server.py             # MCP server: search_papers and get_paper tools for Claude Code and other MCP clients
 ├── send_alerts.py            # Weekly email digest via SendGrid
 ├── check_models.py           # Lists available Gemini models for debugging api.py's model selection
 ├── supabase_migrations.sql   # DB setup: feedback, paper_alerts tables, hybrid_search RPC
 ├── requirements.txt
+├── requirements-mcp.txt      # Extra dependency for mcp_server.py only
 ├── ARCHITECTURE.md           # Deep-dive technical design document
 ├── eval/
 │   ├── eval_set.json         # 20-question retrieval eval set (AI/ML + q-fin)
