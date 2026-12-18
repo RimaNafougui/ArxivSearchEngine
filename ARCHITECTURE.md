@@ -49,7 +49,7 @@ The system is composed of five loosely coupled layers:
 
 **Key design principle:** the language model only ever _synthesises_ information that the retrieval layer has already located.  It never generates facts from parametric memory.
 
-> **Note:** this document describes the Streamlit app (`app.py`), which runs on OpenAI `gpt-4o-mini` (migrated from Gemini). The optional FastAPI layer (`api.py`, §10) is a separate entry point that still runs on Gemini and has not been migrated — see §10 for details on that discrepancy.
+> **Note:** this document describes the Streamlit app (`app.py`), which runs on OpenAI `gpt-4o-mini` (migrated from Gemini). The optional Flask API (`api.py`, §10) is a separate, retrieval-only entry point.
 
 ---
 
@@ -532,51 +532,37 @@ Adding these categories required no changes to the vector schema, chunking pipel
 
 ---
 
-## 10. REST API (FastAPI)
+## 10. REST API (Flask)
 
-`api.py` wraps the retrieval and generation logic in a standard HTTP API, making the system consumable from any client without the Streamlit runtime.
+`api.py` gives programs read-only HTTP access to the paper database without the Streamlit runtime. Like `mcp_server.py`, it only retrieves: it never calls an LLM, so a request costs no OpenAI tokens.
 
-> **Backend discrepancy:** `api.py` still runs on Google Gemini (`google-genai` SDK, model auto-discovered at startup via the `lifespan` handler — see `_MODEL_CANDIDATES`) and requires `GOOGLE_API_KEY`. It was **not** part of the OpenAI migration described in §5–§6, which covers `app.py` only. The two entry points currently have independent LLM configuration; unifying them behind one provider (most likely OpenAI, to match `app.py`) is open follow-up work, not yet scheduled.
+It replaces an earlier FastAPI version that still depended on Google Gemini after the rest of the project moved to OpenAI, and could no longer start.
 
 ### Endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET`  | `/api/health` | Liveness probe; returns active Gemini model name |
-| `POST` | `/api/search` | Retrieve top-K chunks + blocking Gemini answer |
-| `POST` | `/api/search/stream` | Same retrieval + streaming `text/plain` answer |
-| `POST` | `/api/summarize` | Summarise supplied context (bullets / open_problems / digest) |
-| `GET`  | `/api/papers` | Paginated paper list with optional category filter |
+| `GET` | `/api/health` | Liveness probe |
+| `GET` | `/api/search?q=...` | Most relevant excerpts. Optional: `count` (1 to 20, default 5) and `category` (repeatable) |
+| `GET` | `/api/papers/<arxiv_id>` | Stored text of one paper, e.g. `2612.14586` (latest stored version) or `2612.14586v1` |
 
-Auto-generated interactive docs are available at `/docs` (Swagger UI) and `/redoc`.
+Errors are JSON, `{"error": "..."}`: `400` for bad input, `404` for an unknown paper, `503` when the database is unavailable. Internal error details are logged, never returned.
 
 ### Running locally
 
 ```bash
-uvicorn api:app --reload --port 8000
+flask --app api run --port 8000
+curl "http://localhost:8000/api/search?q=How+does+LoRA+reduce+fine-tuning+cost&count=3"
 ```
 
-### Example: search with curl
-
-```bash
-curl -s -X POST http://localhost:8000/api/search \
-  -H "Content-Type: application/json" \
-  -d '{"query": "How does LoRA reduce fine-tuning cost?", "count": 5}' \
-  | python3 -m json.tool
-```
-
-### Example: streaming answer
-
-```bash
-curl -s -X POST http://localhost:8000/api/search/stream \
-  -H "Content-Type: application/json" \
-  -d '{"query": "What are diffusion models?"}' \
-  --no-buffer
-```
+The API has no authentication or rate limiting, so add both before exposing it publicly.
 
 ### Design notes
 
-The FastAPI layer intentionally **does not import from `app.py`**.  The Streamlit app depends on `st.session_state`, `st.error`, and `@st.cache_resource` — none of which exist outside a Streamlit runtime.  `api.py` reimplements the same retrieval and generation logic (~60 lines of clean Python) with proper exception raising instead of `st.error` calls.  A future refactor could extract a `core.py` module shared by both, but the duplication is small enough that co-locating the logic in each entry-point is the simpler choice for now.
+- `create_app(db, embed)` takes its dependencies as arguments, so the tests in `tests/test_api.py` use fakes and need no network, keys or model download.
+- The database client and embedding model are created on first use, so the app starts quickly; the first search is slower.
+- Search asks the database for 8 times the requested count, then removes duplicate chunks and filters by category before cutting to `count`.
+- `api.py` does not import from `app.py`, which depends on the Streamlit runtime.
 
 ---
 
@@ -642,7 +628,7 @@ A FastAPI backend with a React or Next.js frontend is the right architecture for
 
 ### Why OpenAI `gpt-4o-mini` (migrated from Google Gemini)
 
-The application originally ran on Gemini 1.5 Flash, chosen for its free-tier one-million-token context window and a startup-time model-discovery routine that probed candidate model names newest-first so the app kept working automatically through Google's model deprecations. That reasoning held as long as `call_gemini`/`stream_gemini` were the only two call sites — the prediction at the time was that swapping providers would be "a one-afternoon task." The app has since been migrated to OpenAI `gpt-4o-mini` (`call_openai`/`stream_openai` in `app.py`), and that prediction mostly held: the two call sites made the swap contained, though the agentic router (§6) was simplified from Gemini's native function-calling to a plain JSON-prompt-and-regex-parse pattern in the process, since `run_agent()` uses a single chat completion rather than OpenAI's tool-calling API. The model is now pinned to `gpt-4o-mini` rather than auto-discovered — a deliberate tradeoff of the auto-upgrade convenience for predictable cost and behavior, since silently switching models on every deploy is not something you generally want from a paid API tier the way it was on Gemini's free tier. The main outstanding gap is that `api.py` (§10) was not part of this migration and still runs on Gemini with its own auto-discovery logic, so the codebase currently has two LLM backends.
+The application originally ran on Gemini 1.5 Flash, chosen for its free-tier one-million-token context window and a startup-time model-discovery routine that probed candidate model names newest-first so the app kept working automatically through Google's model deprecations. That reasoning held as long as `call_gemini`/`stream_gemini` were the only two call sites — the prediction at the time was that swapping providers would be "a one-afternoon task." The app has since been migrated to OpenAI `gpt-4o-mini` (`call_openai`/`stream_openai` in `app.py`), and that prediction mostly held: the two call sites made the swap contained, though the agentic router (§6) was simplified from Gemini's native function-calling to a plain JSON-prompt-and-regex-parse pattern in the process, since `run_agent()` uses a single chat completion rather than OpenAI's tool-calling API. The model is now pinned to `gpt-4o-mini` rather than auto-discovered — a deliberate tradeoff of the auto-upgrade convenience for predictable cost and behavior, since silently switching models on every deploy is not something you generally want from a paid API tier the way it was on Gemini's free tier.
 
 ---
 

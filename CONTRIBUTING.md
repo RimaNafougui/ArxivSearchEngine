@@ -25,7 +25,7 @@ Thank you for your interest in contributing! This is an open project and contrib
 
    ```bash
    cp .env.example .env
-   # Edit .env with your Supabase URL, Supabase key, and Google API key
+   # Edit .env with your Supabase URL, Supabase key, and OpenAI API key
    ```
 
 4. **Create a feature branch** from `main`:
@@ -73,7 +73,7 @@ Check the [Issues](../../issues) tab for open tasks. Contributions are especiall
 
 ## Pull Request Process
 
-1. Make sure the app runs without errors: `streamlit run app.py`
+1. Make sure the app runs without errors (`streamlit run app.py`) and the tests pass (`pytest`)
 2. If you changed the ETL pipeline, test it against a small batch first
 3. Update `README.md` if your change adds or removes a feature
 4. Open a pull request against `main` with a clear description of what you changed and why
@@ -99,7 +99,7 @@ Open an [issue](../../issues/new) and include:
 | ---------------- | ----------------------------------------------------- |
 | `SUPABASE_URL`   | Your Supabase project URL (`https://xxx.supabase.co`) |
 | `SUPABASE_KEY`   | Supabase service role key (keep this secret)          |
-| `GOOGLE_API_KEY` | Google AI Studio key for Gemini access                |
+| `OPENAI_API_KEY` | OpenAI key for the Streamlit app                      |
 
 ---
 
