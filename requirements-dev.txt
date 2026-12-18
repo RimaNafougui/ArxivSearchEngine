@@ -1,0 +1,3 @@
+# Extra dependency for running the tests (not needed by the app or the ETL):
+#   pip install -r requirements.txt -r requirements-dev.txt
+pytest>=8,<10

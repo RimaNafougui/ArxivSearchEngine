@@ -19,7 +19,7 @@ pinned: true
 
 A **full-stack AI application** that turns the ArXiv research database into a conversational assistant. Ask a question about AI/ML or quantitative finance research and the system retrieves the most relevant paper chunks using **hybrid search**, then uses **OpenAI's `gpt-4o-mini`** to generate a grounded, streamed answer — no hallucination.
 
-> The Streamlit app (`app.py`) runs on OpenAI. A separate optional REST API (`api.py`, see below) still runs on Google Gemini and has not yet been migrated — the two entry points currently use different LLM backends.
+> The Streamlit app (`app.py`) runs on OpenAI. An optional Flask REST API (`api.py`) gives other programs read-only search over the same papers, without calling an LLM.
 
 ---
 
@@ -47,7 +47,7 @@ A **full-stack AI application** that turns the ArXiv research database into a co
 | **User feedback**          | Thumbs-up / thumbs-down ratings logged to Supabase `feedback` table after every answer                                  |
 | **Session Analytics**      | Query history table, confidence line chart, category usage bar chart, summary metrics                                   |
 | **Top 3 sources sidebar**  | Most relevant papers shown in the sidebar with similarity bars and ArXiv abstract links                                  |
-| **REST API**               | `api.py` exposes the same retrieval/generation logic as a FastAPI HTTP service (`/api/search`, `/api/search/stream`, `/api/summarize`, `/api/papers`) for non-Streamlit clients — currently runs on Gemini independently of the Streamlit app's OpenAI backend |
+| **REST API**               | `api.py` is a small Flask service for non-Streamlit clients: `/api/search` (hybrid search) and `/api/papers/<arxiv_id>`. Retrieval only, so requests cost no OpenAI tokens |
 | **Idempotent ETL**         | Re-running the pipeline skips already-indexed papers; fetches cs.AI, cs.LG, cs.CL, cs.CV + q-fin subcategories         |
 | **Daily automation**       | GitHub Actions cron runs the ETL every day at 02:00 UTC and pushes new papers into the vector store                    |
 | **MCP server**             | `mcp_server.py` exposes the hybrid search as tools (`search_papers`, `get_paper`) so Claude Code and other MCP clients can query the papers and cite them |
@@ -104,7 +104,7 @@ User query ──► LLM router (gpt-4o-mini) ──► embed query ──► hy
 | Layer             | Technology                                                           |
 | ----------------- | -------------------------------------------------------------------- |
 | LLM & routing     | OpenAI `gpt-4o-mini` (`openai` SDK, chat completions) — Streamlit app |
-| REST API backend  | Google Gemini (`google-genai` SDK, auto-discovers available model) — `api.py` only, not yet migrated |
+| REST API          | Flask, `api.py` only (retrieval, no LLM) |
 | Vector store      | Supabase — PostgreSQL + `pgvector`                                   |
 | Search            | `hybrid_search` RPC (pgvector + full-text, RRF); fallback vector RPC |
 | Embedding model   | `sentence-transformers/all-MiniLM-L6-v2` (384-dim, runs on CPU)     |
@@ -138,10 +138,6 @@ User query ──► LLM router (gpt-4o-mini) ──► embed query ──► hy
    SUPABASE_URL=https://your-project.supabase.co
    SUPABASE_KEY=your-supabase-service-role-key
    OPENAI_API_KEY=your-openai-api-key
-
-   # Optional — only needed to run the separate FastAPI service (api.py),
-   # which has not yet been migrated off Gemini
-   GOOGLE_API_KEY=your-google-ai-studio-key
 
    # Optional — only needed for weekly email alerts
    SENDGRID_API_KEY=your-sendgrid-api-key
@@ -226,18 +222,31 @@ The Supabase free tier allows 500 MB. In December 2026 the database had grown to
 
 ---
 
+## REST API (Flask)
+
+```bash
+flask --app api run --port 8000
+curl "http://localhost:8000/api/search?q=retrieval+augmented+generation&count=3&category=cs.CL"
+curl "http://localhost:8000/api/papers/2612.14586"
+```
+
+Run the tests with `pip install -r requirements-dev.txt && pytest`. They use fakes, so they need no API keys. Details are in [ARCHITECTURE.md](ARCHITECTURE.md), section 10.
+
+---
+
 ## Project Structure
 
 ```
 ├── app.py                    # Streamlit UI — 5 tabs, sidebar, RAG pipeline (OpenAI gpt-4o-mini)
-├── api.py                    # Optional FastAPI REST layer — same retrieval/generation logic over HTTP (Gemini, not yet migrated)
+├── api.py                    # Optional Flask REST API: hybrid search and single-paper lookup
 ├── etl_pipeline.py           # Extract → Transform → Load (ArXiv → pgvector), 60-chunk cap, keeps newest 1,200 papers
 ├── mcp_server.py             # MCP server: search_papers and get_paper tools for Claude Code and other MCP clients
 ├── send_alerts.py            # Weekly email digest via SendGrid
-├── check_models.py           # Lists available Gemini models for debugging api.py's model selection
 ├── supabase_migrations.sql   # DB setup: feedback, paper_alerts tables, hybrid_search RPC
 ├── requirements.txt
 ├── requirements-mcp.txt      # Extra dependency for mcp_server.py only
+├── requirements-dev.txt      # pytest
+├── tests/                    # API tests (no network or keys needed)
 ├── ARCHITECTURE.md           # Deep-dive technical design document
 ├── eval/
 │   ├── eval_set.json         # 20-question retrieval eval set (AI/ML + q-fin)
